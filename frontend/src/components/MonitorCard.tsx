@@ -159,7 +159,7 @@ export const MonitorCard: FC<MonitorCardProps> = ({
   return (
     <div
       onClick={handleCardClick}
-      className="group relative surface-card hover:border-white/20 rounded-2xl p-5 cursor-pointer flex flex-col justify-between transition-all duration-150"
+      className="group relative surface-card hover:-translate-y-1 hover:bg-[#131d33] hover:border-white/20 hover:shadow-[0_18px_40px_-8px_rgba(0,0,0,0.75),0_0_0_1px_rgba(255,255,255,0.12)] rounded-2xl p-5 cursor-pointer flex flex-col justify-between transition-all duration-200 ease-out"
     >
       <div>
         {/* Top Header: Status Badge & HTTP Method */}
@@ -183,10 +183,6 @@ export const MonitorCard: FC<MonitorCardProps> = ({
                 HEALTHY
               </span>
             )}
-
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
-              {monitor.method}
-            </span>
           </div>
 
           {monitor.webhook_url && (

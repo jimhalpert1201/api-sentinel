@@ -102,15 +102,13 @@ export const MonitorDetailPage: FC = () => {
     [id]
   );
 
-  // Initial load
+  // Initial load (only re-runs when monitor id changes; window/filter tabs use their own loaders)
   useEffect(() => {
     setIsLoading(true);
-    Promise.all([fetchMonitor(), fetchMetrics(metricWindow), fetchChecks(1, checkStatusFilter)]).finally(
-      () => {
-        setIsLoading(false);
-      }
-    );
-  }, [fetchMonitor, fetchMetrics, fetchChecks, metricWindow, checkStatusFilter]);
+    Promise.all([fetchMonitor(), fetchMetrics('24h'), fetchChecks(1, 'all')]).finally(() => {
+      setIsLoading(false);
+    });
+  }, [fetchMonitor, fetchMetrics, fetchChecks]);
 
   const handleWindowChange = (win: '24h' | '7d' | '30d') => {
     setMetricWindow(win);
@@ -230,7 +228,7 @@ export const MonitorDetailPage: FC = () => {
   const isDown = !isPaused && !!activeIncident;
   const isUp = !isPaused && !isDown;
 
-  const summary = metricsData?.metrics;
+  const summary = metricsData?.summary;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-200">
@@ -315,7 +313,7 @@ export const MonitorDetailPage: FC = () => {
               )}
 
               <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
-                {monitor.method}
+                {monitor.http_method}
               </span>
             </div>
 
@@ -423,15 +421,15 @@ export const MonitorDetailPage: FC = () => {
           <div className="text-lg font-bold text-slate-200 space-y-0.5">
             <div className="flex justify-between text-xs">
               <span className="text-slate-400">p50:</span>
-              <span className="font-mono tabular-nums">{summary?.p50_ms != null ? `${Math.round(summary.p50_ms)}ms` : '—'}</span>
+              <span className="font-mono tabular-nums">{summary?.p50_response_time_ms != null ? `${Math.round(summary.p50_response_time_ms)}ms` : '—'}</span>
             </div>
             <div className="flex justify-between text-xs">
               <span className="text-slate-400">p95:</span>
-              <span className="font-mono tabular-nums">{summary?.p95_ms != null ? `${Math.round(summary.p95_ms)}ms` : '—'}</span>
+              <span className="font-mono tabular-nums">{summary?.p95_response_time_ms != null ? `${Math.round(summary.p95_response_time_ms)}ms` : '—'}</span>
             </div>
             <div className="flex justify-between text-xs">
               <span className="text-slate-400">p99:</span>
-              <span className="font-mono tabular-nums">{summary?.p99_ms != null ? `${Math.round(summary.p99_ms)}ms` : '—'}</span>
+              <span className="font-mono tabular-nums">{summary?.p99_response_time_ms != null ? `${Math.round(summary.p99_response_time_ms)}ms` : '—'}</span>
             </div>
           </div>
         </div>
@@ -451,7 +449,7 @@ export const MonitorDetailPage: FC = () => {
 
       {/* Latency Trends Area Chart */}
       <LatencyChart
-        timeSeries={metricsData?.time_series || []}
+        timeSeries={metricsData?.series || []}
         currentWindow={metricWindow}
         onWindowChange={handleWindowChange}
         isLoading={isMetricsLoading}

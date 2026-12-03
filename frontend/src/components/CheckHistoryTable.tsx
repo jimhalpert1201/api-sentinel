@@ -1,4 +1,5 @@
 import { useState, FC } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { CheckResult } from '../types/monitor';
 import {
@@ -198,14 +199,20 @@ export const CheckHistoryTable: FC<CheckHistoryTableProps> = ({
       )}
 
       {/* Check Inspection Detail Dialog (Section 13) */}
-      {selectedCheck && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="check-detail-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
-        >
-          <div className="relative w-full max-w-md surface-card rounded-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+      {selectedCheck &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="check-detail-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setSelectedCheck(null);
+              }
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+          >
+            <div className="relative w-full max-w-md bg-[#0e1526] border border-white/15 rounded-2xl p-6 space-y-5 shadow-[0_24px_64px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2.5">
@@ -312,8 +319,9 @@ export const CheckHistoryTable: FC<CheckHistoryTableProps> = ({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };
