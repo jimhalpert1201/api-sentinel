@@ -1,4 +1,5 @@
 import { useState, useEffect, FormEvent, FC } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { MonitorResponse, MonitorCreate, MonitorUpdate } from '../types/monitor';
 import { monitorsApi } from '../api/monitors';
@@ -51,7 +52,7 @@ export const MonitorModal: FC<MonitorModalProps> = ({
     if (initialMonitor) {
       setName(initialMonitor.name);
       setUrl(initialMonitor.url);
-      setMethod(initialMonitor.method);
+      setMethod(initialMonitor.http_method || 'GET');
       setIntervalSeconds(initialMonitor.interval_seconds);
       setTimeoutSeconds(initialMonitor.timeout_seconds);
       setExpectedStatusCode(initialMonitor.expected_status_code);
@@ -156,7 +157,7 @@ export const MonitorModal: FC<MonitorModalProps> = ({
         const updatePayload: MonitorUpdate = {
           name,
           url,
-          method,
+          http_method: method,
           interval_seconds: intervalSeconds,
           timeout_seconds: timeoutSeconds,
           expected_status_code: expectedStatusCode,
@@ -172,7 +173,7 @@ export const MonitorModal: FC<MonitorModalProps> = ({
         const createPayload: MonitorCreate = {
           name,
           url,
-          method,
+          http_method: method,
           interval_seconds: intervalSeconds,
           timeout_seconds: timeoutSeconds,
           expected_status_code: expectedStatusCode,
@@ -205,14 +206,19 @@ export const MonitorModal: FC<MonitorModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isSubmitting) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto"
     >
-      <div className="relative w-full max-w-xl surface-card rounded-2xl p-6 sm:p-8 space-y-6 my-8 animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-xl bg-[#0e1526] border border-white/15 rounded-2xl p-6 sm:p-8 space-y-6 my-8 shadow-[0_24px_64px_rgba(0,0,0,0.75)] animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
@@ -555,6 +561,7 @@ export const MonitorModal: FC<MonitorModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

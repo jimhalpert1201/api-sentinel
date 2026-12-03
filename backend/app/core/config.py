@@ -7,6 +7,15 @@ with automatic .env file loading.
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+INSECURE_JWT_SECRETS = frozenset(
+    {
+        "CHANGE_ME_TO_A_RANDOM_SECRET_KEY_WITH_AT_LEAST_32_BYTES",
+        "CHANGE_ME_TO_A_RANDOM_SECRET",
+        "CHANGE_THIS_TO_A_SECURE_SECRET_IN_PRODUCTION",
+        "insecure_development_secret_change_in_production",
+    }
+)
+
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables or .env file."""
@@ -51,6 +60,30 @@ class Settings(BaseSettings):
     # ---- Background Scheduler ----
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = 10
+
+    # ---- Security & Network Hardening ----
+    allow_private_targets: bool = False
+    trust_proxy_headers: bool = False
+
+    def validate_security_settings(self) -> None:
+        """
+        Refuse to boot in non-debug/production mode if JWT_SECRET_KEY is a known
+        insecure placeholder or shorter than 32 characters.
+        """
+        if self.debug:
+            return
+
+        secret = self.jwt_secret_key.strip()
+        if (
+            len(secret) < 32
+            or secret in INSECURE_JWT_SECRETS
+            or secret.startswith("CHANGE_ME")
+            or secret.startswith("CHANGE_THIS")
+        ):
+            raise RuntimeError(
+                "Refusing to start with an insecure JWT_SECRET_KEY when DEBUG=false. "
+                "Set a strong random JWT_SECRET_KEY (>= 32 characters) in the environment."
+            )
 
 
 # Singleton instance — import this throughout the application

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, FC } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { IncidentResponse } from '../types/incident';
@@ -269,19 +270,6 @@ export const IncidentsPage: FC = () => {
                         </span>
                       )}
 
-                      {/* Severity badge */}
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                          incident.severity === 'critical'
-                            ? 'bg-rose-950 text-rose-400 border border-rose-700'
-                            : incident.severity === 'major'
-                            ? 'bg-amber-950 text-amber-400 border border-amber-700'
-                            : 'bg-slate-800 text-slate-300 border border-slate-700'
-                        }`}
-                      >
-                        {incident.severity}
-                      </span>
-
                       {/* Target monitor link */}
                       {monitor ? (
                         <Link
@@ -354,14 +342,20 @@ export const IncidentsPage: FC = () => {
       )}
 
       {/* Acknowledge Incident Modal Dialog */}
-      {ackIncident && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ack-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
-        >
-          <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
+      {ackIncident &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ack-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget && !isSubmittingAck) {
+                setAckIncident(null);
+              }
+            }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+          >
+            <div className="relative w-full max-w-md bg-[#0e1526] border border-white/15 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.75)] p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20">
@@ -428,8 +422,9 @@ export const IncidentsPage: FC = () => {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

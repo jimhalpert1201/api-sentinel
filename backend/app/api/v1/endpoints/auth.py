@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limiter import auth_rate_limiter
 from app.schemas.user import (
@@ -16,10 +17,33 @@ from app.services import auth_service
 router = APIRouter()
 
 
-def check_auth_rate_limit(request: Request) -> None:
-    """Enforce brute-force protection rate limit per client IP (5 requests / 60 seconds)."""
-    client_ip = request.client.host if request.client else "127.0.0.1"
-    if not auth_rate_limiter.is_allowed(client_ip, max_requests=5, window_seconds=60):
+def get_client_ip(request: Request) -> str:
+    """Resolve client IP, honoring reverse-proxy headers only when enabled."""
+    if settings.trust_proxy_headers:
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            first_ip = forwarded_for.split(",", 1)[0].strip()
+            if first_ip:
+                return first_ip
+        real_ip = request.headers.get("x-real-ip", "").strip()
+        if real_ip:
+            return real_ip
+    return request.client.host if request.client else "127.0.0.1"
+
+
+def check_auth_rate_limit(
+    request: Request,
+    *,
+    scope: str = "login",
+    max_requests: int = 5,
+    window_seconds: int = 60,
+) -> None:
+    """Enforce brute-force protection rate limit per client IP and endpoint scope."""
+    client_ip = get_client_ip(request)
+    key = f"{scope}:{client_ip}"
+    if not auth_rate_limiter.is_allowed(
+        key, max_requests=max_requests, window_seconds=window_seconds
+    ):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many requests. Please try again later.",
@@ -33,10 +57,12 @@ def check_auth_rate_limit(request: Request) -> None:
     summary="Register a new user account",
 )
 def register(
+    request: Request,
     data: UserRegister,
     db: Session = Depends(get_db),
 ):
     """Create a new user account with validated email, username, and password."""
+    check_auth_rate_limit(request, scope="register", max_requests=5, window_seconds=60)
     return auth_service.register_user(db=db, data=data)
 
 
@@ -94,10 +120,12 @@ async def login(
     summary="Rotate refresh token and issue new session tokens",
 )
 def refresh(
+    request: Request,
     data: RefreshTokenRequest,
     db: Session = Depends(get_db),
 ):
     """Rotate the provided refresh token. Revokes previous token and guards against reuse."""
+    check_auth_rate_limit(request, scope="refresh", max_requests=20, window_seconds=60)
     return auth_service.refresh_session(db=db, raw_refresh_token=data.refresh_token)
 
 

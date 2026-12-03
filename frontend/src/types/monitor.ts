@@ -2,7 +2,7 @@ export interface MonitorResponse {
   id: string;
   name: string;
   url: string;
-  method: string;
+  http_method: string;
   interval_seconds: number;
   timeout_seconds: number;
   expected_status_code: number;
@@ -16,7 +16,7 @@ export interface MonitorResponse {
 export interface MonitorCreate {
   name: string;
   url: string;
-  method?: string;
+  http_method?: string;
   interval_seconds?: number;
   timeout_seconds?: number;
   expected_status_code?: number;
@@ -27,7 +27,7 @@ export interface MonitorCreate {
 export interface MonitorUpdate {
   name?: string;
   url?: string;
-  method?: string;
+  http_method?: string;
   interval_seconds?: number;
   timeout_seconds?: number;
   expected_status_code?: number;

@@ -76,7 +76,7 @@ export const DashboardPage: FC = () => {
     incidents
       .filter((inc) => inc.status !== 'resolved')
       .forEach((inc) => {
-        if (!map[inc.monitor_id] || new Date(inc.created_at) > new Date(map[inc.monitor_id].created_at)) {
+        if (!map[inc.monitor_id] || new Date(inc.started_at) > new Date(map[inc.monitor_id].started_at)) {
           map[inc.monitor_id] = inc;
         }
       });
