@@ -3,6 +3,8 @@ import logging
 
 import httpx
 
+from app.core.config import settings
+from app.core.network import SSRFError, validate_outbound_url
 from app.schemas.webhook import WebhookPayload
 
 logger = logging.getLogger(__name__)
@@ -12,8 +14,9 @@ _background_tasks: set[asyncio.Task] = set()
 
 
 async def _perform_webhook_post(webhook_url: str, payload_data: dict) -> httpx.Response:
-    """Send single HTTP POST request to webhook destination."""
-    async with httpx.AsyncClient(timeout=5.0) as client:
+    """Send single HTTP POST request to webhook destination with SSRF checks and no redirects."""
+    await validate_outbound_url(webhook_url, allow_private=settings.allow_private_targets)
+    async with httpx.AsyncClient(timeout=5.0, follow_redirects=False) as client:
         return await client.post(webhook_url, json=payload_data)
 
 
@@ -54,6 +57,14 @@ async def send_incident_webhook(webhook_url: str, payload: WebhookPayload) -> bo
                 attempt,
                 max_attempts,
             )
+
+        except SSRFError as exc:
+            logger.warning(
+                "Blocked outbound webhook to %s due to SSRF policy: %s",
+                webhook_url,
+                str(exc),
+            )
+            return False
 
         except (httpx.TimeoutException, httpx.NetworkError, Exception) as exc:
             logger.warning(

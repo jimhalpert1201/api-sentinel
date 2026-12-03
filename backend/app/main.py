@@ -20,6 +20,7 @@ from app.workers.scheduler import AsyncMonitorScheduler
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application startup and shutdown lifecycle events."""
+    settings.validate_security_settings()
     scheduler: AsyncMonitorScheduler | None = None
     if settings.scheduler_enabled:
         scheduler = AsyncMonitorScheduler(interval_seconds=settings.scheduler_interval_seconds)

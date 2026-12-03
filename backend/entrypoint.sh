@@ -7,6 +7,17 @@ touch /app/data/.perm_check && rm -f /app/data/.perm_check || {
     exit 1
 }
 
+# Ensure a unique persistent JWT secret when not explicitly provided via env
+if [ -z "${JWT_SECRET_KEY}" ]; then
+    SECRET_FILE="/app/data/.jwt_secret"
+    if [ ! -f "${SECRET_FILE}" ]; then
+        python -c "import secrets; print(secrets.token_urlsafe(48))" > "${SECRET_FILE}"
+        chmod 600 "${SECRET_FILE}"
+    fi
+    export JWT_SECRET_KEY
+    JWT_SECRET_KEY="$(cat "${SECRET_FILE}")"
+fi
+
 echo "==> Running Alembic migrations..."
 alembic upgrade head
 

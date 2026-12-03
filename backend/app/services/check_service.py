@@ -8,6 +8,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.network import SSRFError, request_with_ssrf_protection
 from app.models.check_result import CheckResult
 from app.models.monitor import Monitor
 from app.schemas.check_result import CheckExecutionResult
@@ -31,13 +32,15 @@ async def _perform_single_probe(
     try:
         async with httpx.AsyncClient(
             timeout=float(timeout_seconds),
-            follow_redirects=True,
+            follow_redirects=False,
         ) as client:
-            response = await client.request(
+            response = await request_with_ssrf_protection(
+                client,
                 method=method.upper(),
                 url=url,
                 headers=headers,
                 json=body if body is not None else None,
+                allow_private=settings.allow_private_targets,
             )
             elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
             status_code = response.status_code
@@ -56,6 +59,15 @@ async def _perform_single_probe(
                 is_successful=is_successful,
                 error_message=error_message,
             )
+
+    except SSRFError as exc:
+        elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        return CheckExecutionResult(
+            status_code=None,
+            response_time_ms=elapsed_ms,
+            is_successful=False,
+            error_message=f"Blocked outbound target: {exc}",
+        )
 
     except httpx.TimeoutException as exc:
         elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
@@ -104,7 +116,9 @@ async def execute_http_probe(
         expected_status_code=expected_status_code,
     )
 
-    if not result.is_successful:
+    if not result.is_successful and not (
+        result.error_message and result.error_message.startswith("Blocked outbound target:")
+    ):
         await asyncio.sleep(1.0)
         retry_result = await _perform_single_probe(
             url=url,

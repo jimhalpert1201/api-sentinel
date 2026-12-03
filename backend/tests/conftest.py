@@ -3,7 +3,10 @@ Pytest configuration and test database fixtures.
 Provides an isolated in-memory SQLite database for test suites.
 """
 
+import os
 from collections.abc import Generator
+
+os.environ.setdefault("JWT_SECRET_KEY", "pytest-jwt-secret-key-with-at-least-32-characters")
 
 import pytest
 from app.core.database import Base, get_db

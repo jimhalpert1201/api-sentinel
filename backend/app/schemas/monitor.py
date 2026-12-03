@@ -2,9 +2,21 @@ import uuid
 from datetime import datetime
 from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
+from app.core.config import settings
+from app.core.network import SSRFError, validate_url_syntax_and_host
 from app.schemas.common import HttpMethod
+
+
+def _validate_target_url(value: HttpUrl | None) -> HttpUrl | None:
+    if value is None:
+        return None
+    try:
+        validate_url_syntax_and_host(str(value), allow_private=settings.allow_private_targets)
+    except SSRFError as exc:
+        raise ValueError(str(exc)) from exc
+    return value
 
 
 class MonitorBase(BaseModel):
@@ -18,6 +30,11 @@ class MonitorBase(BaseModel):
     body: dict[str, Any] | None = None
     webhook_url: HttpUrl | None = None
     is_active: bool = True
+
+    @field_validator("url", "webhook_url")
+    @classmethod
+    def check_target_urls(cls, value: HttpUrl | None) -> HttpUrl | None:
+        return _validate_target_url(value)
 
     @model_validator(mode="after")
     def validate_timeout_against_interval(self) -> Self:
@@ -41,6 +58,11 @@ class MonitorUpdate(BaseModel):
     body: dict[str, Any] | None = None
     webhook_url: HttpUrl | None = None
     is_active: bool | None = None
+
+    @field_validator("url", "webhook_url")
+    @classmethod
+    def check_target_urls(cls, value: HttpUrl | None) -> HttpUrl | None:
+        return _validate_target_url(value)
 
     @model_validator(mode="after")
     def validate_timeout_against_interval(self) -> Self:
