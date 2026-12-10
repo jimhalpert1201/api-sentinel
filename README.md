@@ -6,7 +6,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/react-18-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5.6-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-130%20passed-success.svg)](https://docs.pytest.org/)
+[![Tests](https://img.shields.io/badge/tests-157%20backend%20%2B%203%20frontend-success.svg)](https://docs.pytest.org/)
 [![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
 
 **API Sentinel** is an enterprise-grade, zero-cost full-stack API monitoring, telemetry, and incident observability platform. Monitor target endpoints, capture sub-millisecond latency percentiles, automate outage detection, dispatch webhook notifications, and triage incidents through an Emil Kowalski-inspired dark observability dashboard.
@@ -35,7 +35,7 @@
 | **ORM & Storage** | SQLAlchemy 2.0, Alembic Migrations, SQLite WAL mode / PostgreSQL Duality |
 | **Security & Auth** | JWT Access & Refresh Token Rotation, BCrypt (cost $\ge 12$), RBAC (`admin`, `user`) |
 | **Container & Ops** | Docker, Multi-Stage Builds, Nginx Reverse Proxy, Docker Compose |
-| **Quality & CI/CD** | Pytest (130 tests, 96% coverage), Ruff (Linter & Formatter), GitHub Actions |
+| **Quality & CI/CD** | Pytest (157 backend tests, 95% coverage), Vitest + ESLint, Ruff, GitHub Actions, Dependabot |
 
 ---
 
@@ -131,20 +131,18 @@ cd backend
 .\venv\Scripts\pytest --cov=app --cov-report=term-missing tests/
 ```
 ```text
-======================= 130 passed in 45.66s =======================
-Total Line Coverage: 96%
+======================= 157 passed in 34.41s =======================
+Total Line Coverage: 95%
 Ruff Linting: 0 errors
 ```
 
-Run frontend typecheck and production build:
+Run frontend lint, typecheck, unit tests, and production build:
 ```bash
 cd frontend
+npm run lint
+npm run typecheck
+npm test
 npm run build
-```
-```text
-✓ 2250 modules transformed.
-✓ built in 4.41s
-Exit Code: 0
 ```
 
 ---
@@ -163,7 +161,7 @@ api-sentinel/
 │   │   ├── schemas/              # Pydantic v2 request/response contracts
 │   │   └── services/             # Health checker, incident detector, metrics, webhooks
 │   ├── scripts/                  # User seeding script (seed_users.py)
-│   ├── tests/                    # 130 pytest test suites
+│   ├── tests/                    # 157 pytest test suites
 │   ├── Dockerfile                # Python 3.13-slim container
 │   └── entrypoint.sh             # Auto-migration & Uvicorn startup script
 ├── frontend/                     # React 18 + Vite Web Dashboard

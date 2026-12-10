@@ -23,7 +23,7 @@ services:
       - DEFAULT_CHECK_TIMEOUT_SECONDS=30
       - INCIDENT_THRESHOLD_FAILURES=3
       - INCIDENT_RECOVERY_THRESHOLD=3
-      - SEED_SAMPLE_USERS=true
+      - SEED_SAMPLE_USERS=${SEED_SAMPLE_USERS:-false}
     volumes:
       - sentinel_data:/app/data
     healthcheck:
