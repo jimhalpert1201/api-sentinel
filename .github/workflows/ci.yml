@@ -29,12 +29,12 @@ jobs:
         with:
           python-version: "3.13"
           cache: "pip"
-          cache-dependency-path: "backend/requirements.txt"
+          cache-dependency-path: "backend/requirements.lock"
 
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          pip install -r backend/requirements.lock
 
       - name: Run Ruff Linter
         run: |
@@ -53,8 +53,14 @@ jobs:
           cd backend
           alembic upgrade head
 
+      - name: Audit Python Dependencies
+        continue-on-error: true
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.lock
+
   frontend-ci:
-    name: Frontend Lint, TypeCheck & Build
+    name: Frontend Lint, TypeCheck, Test & Build
     runs-on: ubuntu-latest
 
     defaults:
@@ -76,9 +82,26 @@ jobs:
         run: |
           npm ci
 
-      - name: TypeScript Compilation & Vite Build
+      - name: ESLint Check
+        run: |
+          npm run lint
+
+      - name: TypeScript TypeCheck
+        run: |
+          npm run typecheck
+
+      - name: Vitest Unit & Contract Tests
+        run: |
+          npm test
+
+      - name: Vite Production Build
         run: |
           npm run build
+
+      - name: Audit Frontend Production Dependencies
+        continue-on-error: true
+        run: |
+          npm audit --omit=dev --audit-level=high
 
   ci-gate:
     name: CI Merge Gate & Summary
