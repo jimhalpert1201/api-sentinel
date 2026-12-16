@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     allow_private_targets: bool = False
     trust_proxy_headers: bool = False
 
+    # ---- Observability & Data Retention ----
+    log_format: Literal["text", "json"] = "text"
+    log_level: str = "INFO"
+    otel_enabled: bool = True
+    otel_exporter_otlp_endpoint: str | None = None
+    check_retention_days: int = 90
+
     def validate_security_settings(self) -> None:
         """
         Refuse to boot in non-debug/production mode if JWT_SECRET_KEY is a known

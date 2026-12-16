@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.network import SSRFError, validate_outbound_url
+from app.core.telemetry import webhook_deliveries_total
 from app.models.webhook_outbox import WebhookOutbox
 from app.schemas.webhook import WebhookPayload
 
@@ -112,15 +113,18 @@ async def deliver_outbox_entry(db: Session, outbox_id: uuid.UUID) -> bool:
         entry.status = "delivered"
         entry.delivered_at = now
         entry.last_error = None
+        webhook_deliveries_total.labels(outcome="delivered").inc()
     else:
         if entry.attempts >= entry.max_attempts:
             entry.status = "failed"
             entry.last_error = f"Webhook delivery failed after {entry.attempts} attempts"
+            webhook_deliveries_total.labels(outcome="failed").inc()
         else:
             backoff_seconds = min(300, (2**entry.attempts) * 5)
             entry.status = "pending"
             entry.next_attempt_at = now + timedelta(seconds=backoff_seconds)
             entry.last_error = f"Attempt {entry.attempts} failed; retrying after {backoff_seconds}s"
+            webhook_deliveries_total.labels(outcome="retrying").inc()
 
     db.commit()
     return success

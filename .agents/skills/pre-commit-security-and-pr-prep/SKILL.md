@@ -84,6 +84,8 @@ Verify that local machine workarounds and unintended dependency mutations are ex
      ```
 3. **Build & Bundler Configs:**
    - Verify `frontend/tsconfig.json`, `frontend/tailwind.config.js`, `frontend/nginx.conf`, and `pyproject.toml` were not unintentionally altered.
+4. **README Architecture Sync Check:**
+   - If the branch adds or changes Docker services, ports, env vars, database/worker architecture, or directory structure, verify `README.md` matches before merging (test badges/counts inside `AUTO-TESTS-BADGE` / `AUTO-METRICS` auto-sync on `develop` merge via `.github/workflows/readme-sync.yml`).
 
 ---
 

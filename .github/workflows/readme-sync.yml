@@ -1,0 +1,72 @@
+name: Sync README Metrics on Develop
+
+on:
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: write
+
+jobs:
+  sync-readme:
+    name: Update README Test Metrics
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout develop branch
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: "backend/requirements.lock"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.lock
+
+      - name: Run Backend Tests & Coverage
+        env:
+          DATABASE_URL: "sqlite:///./ci_readme.db"
+          PYTHONPATH: "backend"
+        run: |
+          set -o pipefail
+          pytest --cov=backend/app --cov-report=term backend/tests | tee /tmp/pytest.out
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Install Frontend dependencies & Run Vitest
+        working-directory: frontend
+        run: |
+          npm ci
+          npx vitest run --reporter=json --outputFile=/tmp/vitest.json
+
+      - name: Update README.md Metrics
+        run: |
+          python .github/scripts/update_readme_metrics.py \
+            --readme README.md \
+            --pytest-log /tmp/pytest.out \
+            --vitest-json /tmp/vitest.json
+
+      - name: Commit & Push README Update if Changed
+        run: |
+          if git diff --quiet README.md; then
+            echo "No README.md metric changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "docs(readme): sync test metrics from develop [skip ci]"
+          git push origin develop
