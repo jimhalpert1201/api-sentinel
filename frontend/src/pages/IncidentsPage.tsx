@@ -1,11 +1,15 @@
-import { useState, useEffect, useCallback, useMemo, FC } from 'react';
+import { useState, useMemo, FC } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useTelemetry } from '../context/TelemetryContext';
+import {
+  useIncidentsQuery,
+  useMonitorsQuery,
+  useAcknowledgeIncidentMutation,
+} from '../hooks/useTelemetryQueries';
 import { IncidentResponse } from '../types/incident';
 import { MonitorResponse } from '../types/monitor';
-import { incidentsApi } from '../api/incidents';
-import { monitorsApi } from '../api/monitors';
 import { IncidentTimeline } from '../components/IncidentTimeline';
 import {
   Bell,
@@ -23,41 +27,29 @@ import {
 } from 'lucide-react';
 
 export const IncidentsPage: FC = () => {
-  const [incidents, setIncidents] = useState<IncidentResponse[]>([]);
-  const [monitors, setMonitors] = useState<MonitorResponse[]>([]);
+  const { refreshNow } = useTelemetry();
+  const {
+    data: incidents = [],
+    isLoading: incidentsLoading,
+    isFetching: incidentsFetching,
+  } = useIncidentsQuery({ limit: 100 });
+  const {
+    data: monitors = [],
+    isLoading: monitorsLoading,
+    isFetching: monitorsFetching,
+  } = useMonitorsQuery(0, 100);
+  const acknowledgeMutation = useAcknowledgeIncidentMutation();
+
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'acknowledged' | 'resolved'>('all');
   const [expandedIncidentIds, setExpandedIncidentIds] = useState<Set<string>>(new Set());
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isLoading = incidentsLoading || monitorsLoading;
+  const isRefreshing = incidentsFetching || monitorsFetching;
 
   // Acknowledge modal state
   const [ackIncident, setAckIncident] = useState<IncidentResponse | null>(null);
   const [ackNotes, setAckNotes] = useState('');
-  const [isSubmittingAck, setIsSubmittingAck] = useState(false);
-
-  const fetchData = useCallback(async (quiet = false) => {
-    if (!quiet) setIsLoading(true);
-    else setIsRefreshing(true);
-
-    try {
-      const [incidentsRes, monitorsRes] = await Promise.all([
-        incidentsApi.listIncidents({ limit: 100 }),
-        monitorsApi.listMonitors(0, 100),
-      ]);
-      setIncidents(incidentsRes);
-      setMonitors(monitorsRes);
-    } catch (err) {
-      console.error('Failed to load incidents:', err);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const isSubmittingAck = acknowledgeMutation.isPending;
 
   // Monitor lookup map
   const monitorMap = useMemo(() => {
@@ -116,13 +108,11 @@ export const IncidentsPage: FC = () => {
 
   const handleConfirmAcknowledge = async () => {
     if (!ackIncident) return;
-    setIsSubmittingAck(true);
     try {
-      const updated = await incidentsApi.acknowledgeIncident(
-        ackIncident.id,
-        ackNotes.trim() || undefined
-      );
-      setIncidents((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+      const updated = await acknowledgeMutation.mutateAsync({
+        id: ackIncident.id,
+        notes: ackNotes.trim() || undefined,
+      });
       // Automatically expand timeline to show acknowledgment entry
       setExpandedIncidentIds((prev) => new Set(prev).add(updated.id));
       toast.success('Incident acknowledged', {
@@ -134,8 +124,6 @@ export const IncidentsPage: FC = () => {
     } catch (err) {
       console.error('Failed to acknowledge incident:', err);
       toast.error('Failed to acknowledge incident');
-    } finally {
-      setIsSubmittingAck(false);
     }
   };
 
@@ -155,7 +143,7 @@ export const IncidentsPage: FC = () => {
 
         <button
           type="button"
-          onClick={() => fetchData(true)}
+          onClick={() => void refreshNow()}
           disabled={isRefreshing}
           aria-label="Refresh incident telemetry"
           title="Refresh incident telemetry"
