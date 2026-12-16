@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     """Manage application startup and shutdown lifecycle events."""
     settings.validate_security_settings()
     scheduler: AsyncMonitorScheduler | None = None
-    if settings.scheduler_enabled:
+    if settings.scheduler_enabled and settings.scheduler_mode == "in_process":
         scheduler = AsyncMonitorScheduler(interval_seconds=settings.scheduler_interval_seconds)
         scheduler.start()
     try:

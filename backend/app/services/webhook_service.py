@@ -1,10 +1,16 @@
 import asyncio
 import logging
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import httpx
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import SessionLocal
 from app.core.network import SSRFError, validate_outbound_url
+from app.models.webhook_outbox import WebhookOutbox
 from app.schemas.webhook import WebhookPayload
 
 logger = logging.getLogger(__name__)
@@ -49,7 +55,6 @@ async def send_incident_webhook(webhook_url: str, payload: WebhookPayload) -> bo
                 )
                 return False
 
-            # Status code >= 500
             logger.warning(
                 "Webhook target %s returned server error %d (attempt %d/%d).",
                 webhook_url,
@@ -75,7 +80,6 @@ async def send_incident_webhook(webhook_url: str, payload: WebhookPayload) -> bo
                 str(exc),
             )
 
-        # Retry once after delay if attempt < max_attempts
         if attempt < max_attempts:
             await asyncio.sleep(2.0)
 
@@ -88,9 +92,86 @@ async def send_incident_webhook(webhook_url: str, payload: WebhookPayload) -> bo
     return False
 
 
+async def deliver_outbox_entry(db: Session, outbox_id: uuid.UUID) -> bool:
+    """
+    Deliver a persisted WebhookOutbox entry idempotently and update its state.
+    """
+    entry = db.query(WebhookOutbox).filter_by(id=outbox_id).first()
+    if not entry or entry.status == "delivered":
+        return True
+    if entry.status == "failed":
+        return False
+
+    payload = WebhookPayload.model_validate(entry.payload_json)
+    success = await send_incident_webhook(entry.webhook_url, payload)
+    now = datetime.now(UTC)
+    entry.attempts += 1
+    entry.updated_at = now
+
+    if success:
+        entry.status = "delivered"
+        entry.delivered_at = now
+        entry.last_error = None
+    else:
+        if entry.attempts >= entry.max_attempts:
+            entry.status = "failed"
+            entry.last_error = f"Webhook delivery failed after {entry.attempts} attempts"
+        else:
+            backoff_seconds = min(300, (2**entry.attempts) * 5)
+            entry.status = "pending"
+            entry.next_attempt_at = now + timedelta(seconds=backoff_seconds)
+            entry.last_error = f"Attempt {entry.attempts} failed; retrying after {backoff_seconds}s"
+
+    db.commit()
+    return success
+
+
+async def process_pending_outbox(
+    session_factory: Callable[[], Session] = SessionLocal,
+    batch_size: int = 25,
+) -> int:
+    """
+    Sweep due pending WebhookOutbox records and attempt delivery.
+    Returns the number of outbox records processed.
+    """
+    now = datetime.now(UTC)
+    with session_factory() as db:
+        due_entries = (
+            db.query(WebhookOutbox)
+            .filter(
+                WebhookOutbox.status == "pending",
+                WebhookOutbox.next_attempt_at <= now,
+            )
+            .order_by(WebhookOutbox.next_attempt_at.asc())
+            .limit(batch_size)
+            .all()
+        )
+        outbox_ids = [entry.id for entry in due_entries]
+
+    for outbox_id in outbox_ids:
+        with session_factory() as db:
+            await deliver_outbox_entry(db, outbox_id)
+
+    return len(outbox_ids)
+
+
+async def _deliver_with_session(
+    webhook_url: str,
+    payload: WebhookPayload,
+    outbox_id: uuid.UUID | None = None,
+) -> None:
+    """In-process delivery helper that updates the outbox row when present."""
+    if outbox_id is not None:
+        with SessionLocal() as db:
+            await deliver_outbox_entry(db, outbox_id)
+        return
+    await send_incident_webhook(webhook_url, payload)
+
+
 def dispatch_incident_webhook_safely(
     webhook_url: str | None,
     payload: WebhookPayload,
+    outbox_id: uuid.UUID | None = None,
 ) -> None:
     """
     Safely schedule an asynchronous webhook dispatch task.
@@ -101,9 +182,47 @@ def dispatch_incident_webhook_safely(
 
     try:
         loop = asyncio.get_running_loop()
-        task = loop.create_task(send_incident_webhook(webhook_url, payload))
+        coro = (
+            _deliver_with_session(webhook_url, payload, outbox_id=outbox_id)
+            if outbox_id is not None
+            else send_incident_webhook(webhook_url, payload)
+        )
+        task = loop.create_task(coro)
         _background_tasks.add(task)
         task.add_done_callback(_background_tasks.discard)
     except RuntimeError:
-        # No running event loop in current thread
         logger.debug("No active event loop to schedule webhook dispatch.")
+
+
+async def _enqueue_outbox_to_arq(outbox_id: uuid.UUID) -> None:
+    """Best-effort enqueue of an outbox delivery job onto Redis/ARQ."""
+    from arq import create_pool
+    from arq.connections import RedisSettings
+
+    try:
+        pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+        try:
+            await pool.enqueue_job(
+                "deliver_outbox_job",
+                str(outbox_id),
+                _job_id=f"outbox:{outbox_id}",
+            )
+        finally:
+            await pool.aclose()
+    except Exception as exc:
+        logger.warning(
+            "Could not enqueue outbox %s to ARQ (periodic sweep will retry): %s",
+            outbox_id,
+            exc,
+        )
+
+
+def enqueue_outbox_delivery_safely(outbox_id: uuid.UUID) -> None:
+    """Schedule ARQ enqueue from sync service code when an event loop is running."""
+    try:
+        loop = asyncio.get_running_loop()
+        task = loop.create_task(_enqueue_outbox_to_arq(outbox_id))
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
+    except RuntimeError:
+        logger.debug("No active event loop to enqueue outbox %s; sweep will deliver.", outbox_id)
