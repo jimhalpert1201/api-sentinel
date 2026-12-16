@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -9,6 +10,8 @@ from app.core.database import SessionLocal
 from app.models.check_result import CheckResult
 from app.models.monitor import Monitor
 from app.services.check_service import run_monitor_check
+
+logger = logging.getLogger(__name__)
 
 
 def get_monitors_due_for_check(db: Session, now: datetime) -> list[Monitor]:
@@ -72,7 +75,10 @@ async def run_scheduler_tick(
                     await run_monitor_check(db=db, monitor=monitor)
 
     tasks = [_execute_single(mid) for mid in monitor_ids]
-    await asyncio.gather(*tasks, return_exceptions=True)
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    for monitor_id, outcome in zip(monitor_ids, results, strict=True):
+        if isinstance(outcome, Exception):
+            logger.error("Scheduled probe failed for monitor %s: %s", monitor_id, outcome)
     return len(monitor_ids)
 
 
@@ -104,7 +110,7 @@ class AsyncMonitorScheduler:
             try:
                 await self._tick()
             except Exception:
-                pass
+                logger.exception("Unhandled error in AsyncMonitorScheduler tick")
 
             try:
                 await asyncio.sleep(self.interval_seconds)

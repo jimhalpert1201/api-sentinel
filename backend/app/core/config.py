@@ -5,6 +5,8 @@ Uses pydantic-settings to provide type-safe, validated configuration
 with automatic .env file loading.
 """
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 INSECURE_JWT_SECRETS = frozenset(
@@ -57,9 +59,13 @@ class Settings(BaseSettings):
     incident_threshold_failures: int = 3
     incident_recovery_threshold: int = 3
 
-    # ---- Background Scheduler ----
+    # ---- Background Scheduler & Distributed Workers ----
     scheduler_enabled: bool = True
+    scheduler_mode: Literal["in_process", "worker", "disabled"] = "in_process"
     scheduler_interval_seconds: int = 10
+
+    # ---- Rate Limiting ----
+    rate_limit_backend: Literal["memory", "redis"] = "memory"
 
     # ---- Security & Network Hardening ----
     allow_private_targets: bool = False
