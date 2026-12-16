@@ -41,10 +41,14 @@ engine = create_engine(settings.database_url, **engine_kwargs)
 
 @event.listens_for(Engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
-    """Enforce foreign key constraints on SQLite connections."""
+    """Enforce foreign keys and enable WAL + busy_timeout on file-backed SQLite."""
     if isinstance(dbapi_connection, sqlite3.Connection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        db_list = cursor.execute("PRAGMA database_list").fetchone()
+        if db_list and db_list[2]:
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
 
