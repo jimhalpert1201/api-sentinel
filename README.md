@@ -7,7 +7,7 @@
 [![React](https://img.shields.io/badge/react-18-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5.6-3178c6.svg)](https://www.typescriptlang.org/)
 <!-- AUTO-TESTS-BADGE:START -->
-[![Tests](https://img.shields.io/badge/tests-177%20backend%20%2B%203%20frontend-success.svg)](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-180%20backend%20%2B%206%20frontend-success.svg)](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml)
 <!-- AUTO-TESTS-BADGE:END -->
 [![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
 
@@ -155,8 +155,8 @@ cd backend
 ```
 <!-- AUTO-METRICS:START -->
 ```text
-Backend:  177 passed, 1 skipped (live Postgres+Redis test runs in CI) | 91% coverage | Ruff: 0 errors
-Frontend: 3 passed (Vitest) | ESLint: 0 errors | tsc --noEmit & vite build: pass
+Backend:  180 passed, 1 skipped (live Postgres+Redis test runs in CI) | 91% coverage | Ruff: 0 errors
+Frontend: 6 passed (Vitest) | ESLint: 0 errors | tsc --noEmit & vite build: pass
 ```
 <!-- AUTO-METRICS:END -->
 
