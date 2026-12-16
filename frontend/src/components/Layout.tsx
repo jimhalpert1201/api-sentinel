@@ -162,7 +162,7 @@ export const Layout: FC = () => {
             </div>
             <div className="text-[11px] text-slate-400 flex items-center justify-between font-mono">
               <span>Async Engine</span>
-              <span>v0.3.0</span>
+              <span>v1.0.0</span>
             </div>
           </div>
 

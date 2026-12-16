@@ -1,4 +1,5 @@
 import pytest
+from app.core.config import Settings, settings
 from app.main import app
 from fastapi.testclient import TestClient
 
@@ -15,5 +16,6 @@ def test_health_check(client):
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
+    assert data["version"] == settings.app_version
+    assert Settings.model_fields["app_version"].default == "1.0.0"
     assert "app" in data
-    assert "version" in data

@@ -3,10 +3,10 @@
 [![CI Pipeline](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-v1.0.0-emerald.svg)](https://github.com/jimhalpert1201/api-sentinel/releases)
 [![Python](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.163-009688.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/react-18-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5.6-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-157%20backend%20%2B%203%20frontend-success.svg)](https://docs.pytest.org/)
+[![Tests](https://img.shields.io/badge/tests-158%20backend%20%2B%203%20frontend-success.svg)](https://docs.pytest.org/)
 [![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
 
 **API Sentinel** is an enterprise-grade, zero-cost full-stack API monitoring, telemetry, and incident observability platform. Monitor target endpoints, capture sub-millisecond latency percentiles, automate outage detection, dispatch webhook notifications, and triage incidents through an Emil Kowalski-inspired dark observability dashboard.
@@ -31,11 +31,11 @@
 | Layer | Technologies & Architecture |
 |---|---|
 | **Frontend UI** | React 18, TypeScript, Vite, Tailwind CSS, Recharts, Lucide Icons, Sonner |
-| **Backend API** | Python 3.13, FastAPI, Pydantic v2, Uvicorn, Asyncio In-Process Scheduler |
-| **ORM & Storage** | SQLAlchemy 2.0, Alembic Migrations, SQLite WAL mode / PostgreSQL Duality |
+| **Backend API** | Python 3.13, FastAPI 0.163, Pydantic v2, Uvicorn, Asyncio In-Process Scheduler |
+| **ORM & Storage** | SQLAlchemy 2.1, Alembic Migrations, SQLite WAL mode (default) / PostgreSQL-ready ORM |
 | **Security & Auth** | JWT Access & Refresh Token Rotation, BCrypt (cost $\ge 12$), RBAC (`admin`, `user`) |
 | **Container & Ops** | Docker, Multi-Stage Builds, Nginx Reverse Proxy, Docker Compose |
-| **Quality & CI/CD** | Pytest (157 backend tests, 95% coverage), Vitest + ESLint, Ruff, GitHub Actions, Dependabot |
+| **Quality & CI/CD** | Pytest (158 backend tests, 95% coverage), Vitest + ESLint, Ruff, GitHub Actions, Dependabot |
 
 ---
 
@@ -99,6 +99,13 @@ npm run dev
 
 Visit the dashboard at [http://localhost:5173](http://localhost:5173).
 
+### Database Modes (SQLite vs. PostgreSQL)
+
+- **Local Development & Single-Node Docker (Default):** Uses **SQLite** (`sqlite:///./sentinel.db` locally or `sqlite:////app/data/sentinel.db` in Docker) with `PRAGMA foreign_keys=ON`, `journal_mode=WAL`, and `busy_timeout=5000` configured automatically on file-backed connections.
+- **PostgreSQL Deployment:** SQLAlchemy and Alembic migrations are dialect-agnostic, and [database.py](backend/app/core/database.py) configures connection pooling (`pool_pre_ping=True`, `pool_size=10`, `max_overflow=20`) for non-SQLite URLs. To connect to PostgreSQL, install a PostgreSQL DBAPI driver (e.g., `psycopg[binary]` or `psycopg2-binary`, not bundled in the default SQLite lockfile) and set `DATABASE_URL` accordingly.
+
+See [docs/decisions/](docs/decisions/README.md) for Architecture Decision Records (ADRs).
+
 ---
 
 ## 🔑 Pre-Seeded Test Accounts
@@ -131,7 +138,7 @@ cd backend
 .\venv\Scripts\pytest --cov=app --cov-report=term-missing tests/
 ```
 ```text
-======================= 157 passed in 34.41s =======================
+======================= 158 passed =======================
 Total Line Coverage: 95%
 Ruff Linting: 0 errors
 ```
@@ -161,7 +168,7 @@ api-sentinel/
 │   │   ├── schemas/              # Pydantic v2 request/response contracts
 │   │   └── services/             # Health checker, incident detector, metrics, webhooks
 │   ├── scripts/                  # User seeding script (seed_users.py)
-│   ├── tests/                    # 157 pytest test suites
+│   ├── tests/                    # 158 pytest test suites
 │   ├── Dockerfile                # Python 3.13-slim container
 │   └── entrypoint.sh             # Auto-migration & Uvicorn startup script
 ├── frontend/                     # React 18 + Vite Web Dashboard
