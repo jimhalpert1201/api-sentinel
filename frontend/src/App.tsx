@@ -1,7 +1,10 @@
 import { FC } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { queryClient } from './lib/queryClient';
 import { AuthProvider } from './context/AuthContext';
+import { TelemetryProvider } from './context/TelemetryContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
@@ -13,8 +16,10 @@ import { IncidentsPage } from './pages/IncidentsPage';
 export const App: FC = () => {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        {/* Emil Kowalski's Sonner Toast Provider */}
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TelemetryProvider>
+            {/* Emil Kowalski's Sonner Toast Provider */}
         <Toaster
           theme="dark"
           position="bottom-right"
@@ -43,8 +48,10 @@ export const App: FC = () => {
 
           {/* Fallback Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AuthProvider>
+            </Routes>
+          </TelemetryProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </BrowserRouter>
   );
 };

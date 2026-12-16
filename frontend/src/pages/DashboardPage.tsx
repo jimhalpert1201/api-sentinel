@@ -1,11 +1,17 @@
-import { useState, useEffect, useCallback, useMemo, FC } from 'react';
+import { useState, useMemo, FC } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import { useTelemetry } from '../context/TelemetryContext';
+import {
+  useMonitorsQuery,
+  useIncidentsQuery,
+  useDeleteMonitorMutation,
+} from '../hooks/useTelemetryQueries';
+import { queryKeys } from '../lib/queryClient';
 import { MonitorResponse, CheckResult } from '../types/monitor';
 import { IncidentResponse } from '../types/incident';
-import { monitorsApi } from '../api/monitors';
-import { incidentsApi } from '../api/incidents';
 import { MonitorCard } from '../components/MonitorCard';
 import { MonitorModal } from '../components/MonitorModal';
 import {
@@ -25,12 +31,24 @@ import {
 export const DashboardPage: FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { lastSyncedAt, isStale, refreshNow } = useTelemetry();
 
-  const [monitors, setMonitors] = useState<MonitorResponse[]>([]);
-  const [incidents, setIncidents] = useState<IncidentResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const {
+    data: monitors = [],
+    isLoading: monitorsLoading,
+    isFetching: monitorsFetching,
+  } = useMonitorsQuery(0, 100);
+  const {
+    data: incidents = [],
+    isLoading: incidentsLoading,
+    isFetching: incidentsFetching,
+  } = useIncidentsQuery({ limit: 100 });
+  const deleteMonitorMutation = useDeleteMonitorMutation();
+
+  const isLoading = monitorsLoading || incidentsLoading;
+  const isRefreshing = monitorsFetching || incidentsFetching;
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'up' | 'down' | 'paused'>('all');
 
@@ -38,37 +56,16 @@ export const DashboardPage: FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMonitor, setEditingMonitor] = useState<MonitorResponse | null>(null);
 
-  const fetchData = useCallback(async (quiet = false, showToast = false) => {
-    if (!quiet) setIsLoading(true);
-    else setIsRefreshing(true);
-
+  const handleManualRefresh = async () => {
     try {
-      const [monitorsRes, incidentsRes] = await Promise.all([
-        monitorsApi.listMonitors(0, 100),
-        incidentsApi.listIncidents({ limit: 100 }),
-      ]);
-      setMonitors(monitorsRes);
-      setIncidents(incidentsRes);
-      setLastUpdated(new Date());
-      if (showToast) {
-        toast.success('Telemetry synchronized', {
-          description: `${monitorsRes.length} monitors scanned • ${new Date().toLocaleTimeString()}`,
-        });
-      }
-    } catch (err) {
-      console.error('Failed to fetch dashboard telemetry:', err);
-      if (showToast) {
-        toast.error('Failed to sync telemetry');
-      }
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      await refreshNow();
+      toast.success('Telemetry synchronized', {
+        description: `${monitors.length} monitors scanned • ${new Date().toLocaleTimeString()}`,
+      });
+    } catch {
+      toast.error('Failed to sync telemetry');
     }
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  };
 
   // Active incidents map by monitor_id (only status !== 'resolved')
   const activeIncidentsByMonitorId = useMemo(() => {
@@ -126,33 +123,23 @@ export const DashboardPage: FC = () => {
 
   const handleDelete = async (id: string) => {
     try {
-      await monitorsApi.deleteMonitor(id);
-      setMonitors((prev) => prev.filter((m) => m.id !== id));
+      await deleteMonitorMutation.mutateAsync(id);
     } catch (err) {
       console.error('Failed to delete monitor:', err);
     }
   };
 
-  const handleModalSuccess = (savedMonitor: MonitorResponse) => {
-    setMonitors((prev) => {
-      const index = prev.findIndex((m) => m.id === savedMonitor.id);
-      if (index >= 0) {
-        const next = [...prev];
-        next[index] = savedMonitor;
-        return next;
-      }
-      return [savedMonitor, ...prev];
-    });
+  const handleModalSuccess = (_savedMonitor: MonitorResponse) => {
+    void qc.invalidateQueries({ queryKey: queryKeys.monitors.all });
   };
 
-  const handleStatusToggle = (updated: MonitorResponse) => {
-    setMonitors((prev) =>
-      prev.map((m) => (m.id === updated.id ? updated : m))
-    );
+  const handleStatusToggle = (_updated: MonitorResponse) => {
+    void qc.invalidateQueries({ queryKey: queryKeys.monitors.all });
   };
 
   const handleCheckComplete = (_result: CheckResult) => {
-    fetchData(true);
+    void qc.invalidateQueries({ queryKey: queryKeys.monitors.all });
+    void qc.invalidateQueries({ queryKey: queryKeys.incidents.all });
   };
 
   // Determine overall system operational state
@@ -198,7 +185,9 @@ export const DashboardPage: FC = () => {
             )}
 
             <span className="text-xs text-slate-400 font-mono tabular-nums">
-              Last synced: {lastUpdated.toLocaleTimeString()}
+              {isStale
+                ? 'Telemetry stale — check connection'
+                : `Last synced: ${(lastSyncedAt ?? new Date()).toLocaleTimeString()}`}
             </span>
           </div>
         </div>
@@ -206,7 +195,7 @@ export const DashboardPage: FC = () => {
         <div className="flex items-center gap-3 self-start md:self-auto">
           <button
             type="button"
-            onClick={() => fetchData(true, true)}
+            onClick={handleManualRefresh}
             disabled={isRefreshing}
             aria-label="Refresh telemetry"
             title="Refresh telemetry"

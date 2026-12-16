@@ -1,13 +1,13 @@
-import { useState, useEffect, FC } from 'react';
+import { useState, FC } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
-import { incidentsApi } from '../api/incidents';
+import { useIncidentsQuery } from '../hooks/useTelemetryQueries';
+import { TelemetryStatusBadge } from './TelemetryStatusBadge';
 import {
   Activity,
   Bell,
   LogOut,
-  Radio,
   ShieldCheck,
   User as UserIcon,
   Menu,
@@ -21,28 +21,9 @@ export const Layout: FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeIncidentCount, setActiveIncidentCount] = useState<number>(0);
 
-  useEffect(() => {
-    let isMounted = true;
-    const fetchActiveCount = async () => {
-      if (!user) return;
-      try {
-        const incs = await incidentsApi.listIncidents();
-        const active = incs.filter((i) => i.status !== 'resolved').length;
-        if (isMounted) setActiveIncidentCount(active);
-      } catch {
-        // quiet catch
-      }
-    };
-
-    fetchActiveCount();
-    const interval = setInterval(fetchActiveCount, 10000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, [user, location.pathname]);
+  const { data: incidents = [] } = useIncidentsQuery({ limit: 100 });
+  const activeIncidentCount = incidents.filter((i) => i.status !== 'resolved').length;
 
   const handleLogout = async () => {
     await logout();
@@ -198,11 +179,7 @@ export const Layout: FC = () => {
 
           {/* Right Header: Live Status + User profile + Logout */}
           <div className="flex items-center gap-3">
-            {/* Live Indicator Pill */}
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono font-medium">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
-              <span>LIVE TELEMETRY</span>
-            </div>
+            <TelemetryStatusBadge />
 
             {/* User Profile info */}
             <div className="flex items-center gap-2 pl-2">

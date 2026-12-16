@@ -21,7 +21,7 @@
 - **Deep Latency Analytics:** Sliding time-window metrics (`24h`, `7d`, `30d`) computing average latency, `p50`, `p95`, `p99` percentiles, and continuous time-series chart data with `LATENCY | UPTIME %` views.
 - **Incident Lifecycle Engine:** Automated incident generation after $N$ consecutive check failures, automated resolution upon recovery, audit timeline logging, and in-place operator acknowledgment.
 - **Durable Outbound Webhooks:** Transactional `WebhookOutbox` persistence inside the incident database transaction with SSRF protection (blocking loopback, RFC1918, link-local metadata, and unsafe redirects), worker delivery, and exponential backoff retries.
-- **Observability Web Dashboard:** Built with React 18, Vite, TypeScript, and Tailwind CSS. Features persistent dark sidebar AppShell (`#0e1526`), real-time Fleet Health Dot Matrix, guided 3-step monitor modal, and expandable diagnostic probe inspector.
+- **Observability Web Dashboard:** Built with React 18, TypeScript, Vite, TanStack Query, and Tailwind CSS. Features persistent dark sidebar AppShell (`#0e1526`), real-time Fleet Health Dot Matrix, Server-Sent Events (`/api/v1/stream/events`) with configurable polling & stale/offline connection status, guided 3-step monitor modal, and expandable diagnostic probe inspector.
 - **Micro-Interaction Craft:** Emil Kowalski design engineering principles with [Sonner](https://sonner.emilkowal.ski/) toast notifications, tactile spring physics (`active:scale-[0.97]`), glass rim-lighting (`surface-card`), and stable tabular typography (`tabular-nums`).
 - **Resilient Multi-Tenant Auth:** Single-in-flight token refresh mutex with subscriber queuing preventing token family reuse lockouts, password complexity validation, startup JWT secret enforcement, and Redis-backed / in-memory sliding-window rate limiting (`429`).
 - **Platform Observability & Reliability:** Exposes Kubernetes-style liveness/readiness probes (`/health/live`, `/health/ready`), Prometheus `/metrics`, optional OpenTelemetry tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`), structured JSON logs with `X-Request-ID` correlation, PostgreSQL `percentile_cont` aggregations, and automated check retention pruning (`CHECK_RETENTION_DAYS=90`).
@@ -33,7 +33,7 @@
 
 | Layer | Technologies & Architecture |
 |---|---|
-| **Frontend UI** | React 18, TypeScript, Vite, Tailwind CSS, Recharts, Lucide Icons, Sonner |
+| **Frontend UI** | React 18, TypeScript, TanStack Query, Vite, Tailwind CSS, Recharts, Lucide Icons, Sonner |
 | **Backend API** | Python 3.13, FastAPI 0.163, Pydantic v2, Uvicorn |
 | **Workers & Queue** | ARQ 0.28 + Redis 7 (distributed worker mode) / In-Process Asyncio Scheduler (local dev) |
 | **ORM & Storage** | SQLAlchemy 2.1, Alembic Migrations, PostgreSQL 16 (`psycopg 3`) / SQLite WAL mode |
@@ -142,6 +142,7 @@ When `SEED_SAMPLE_USERS=true` is set (or after running `python backend/scripts/s
 - [x] **Hardening & Phase 0 Foundation:** SSRF guard, startup JWT secret enforcement, locked `requirements.lock`, ESLint + Vitest gates, SQLite WAL enforcement, `v1.0.0` version parity, and ADRs (`docs/decisions/`).
 - [x] **Roadmap Phase 1 (Distributed Backend):** PostgreSQL 16 + Redis 7 in Docker Compose, native-async ARQ worker + leader-locked cron scheduling, transactional `WebhookOutbox` with exponential backoff, Redis sliding-window rate limiter, and CI Postgres+Redis integration tests.
 - [x] **Roadmap Phase 2 (Observability & Reliability):** `/health/live`, `/health/ready`, Prometheus `/metrics`, OpenTelemetry tracing hooks, structured JSON logs with `X-Request-ID`, SQL `percentile_cont` aggregations, `check_results` retention pruning, Grafana/Loki/Prometheus Compose profile, and Locust load-testing harness.
+- [x] **Roadmap Phase 3 (Dashboard Data Freshness):** TanStack Query caching & invalidation, configurable polling presets (`10s`/`15s`/`30s`/`Paused`), authenticated SSE stream (`/api/v1/stream/events`) with Nginx buffering disabled, live freshness/reconnect UI status pill, and offline/stale recovery tests.
 
 ---
 
@@ -177,9 +178,9 @@ api-sentinel/
 ├── backend/                      # FastAPI Python Application
 │   ├── alembic/                  # Database migration versions
 │   ├── app/
-│   │   ├── api/v1/endpoints/     # REST routes (auth, users, monitors, incidents, metrics)
+│   │   ├── api/v1/endpoints/     # REST & SSE routes (auth, users, monitors, incidents, stream)
 │   │   ├── auth/                 # JWT tokens, password hashing, dependencies
-│   │   ├── core/                 # Config, database engine, SSRF network guard, rate limiter
+│   │   ├── core/                 # Config, DB engine, health, logging, telemetry, SSRF, rate limiter
 │   │   ├── models/               # SQLAlchemy ORM entity models (incl. WebhookOutbox)
 │   │   ├── schemas/              # Pydantic v2 request/response contracts
 │   │   ├── services/             # Health checker, incident detector, metrics, webhooks
@@ -195,7 +196,9 @@ api-sentinel/
 │   │   ├── __tests__/            # Vitest component & contract tests
 │   │   ├── api/                  # Axios client with refresh mutex & endpoints
 │   │   ├── components/           # AppShell, MonitorCard, Modal, Charts, Sonner
-│   │   ├── context/              # AuthContext provider
+│   │   ├── context/              # AuthContext & TelemetryContext (freshness/SSE) providers
+│   │   ├── hooks/                # TanStack Query hooks for monitors, metrics & incidents
+│   │   ├── lib/                  # Shared QueryClient & hierarchical query keys
 │   │   ├── pages/                # Login, Register, Dashboard, Details, Incidents
 │   │   └── types/                # TypeScript interfaces
 │   ├── Dockerfile                # Multi-stage build (Node 20 -> Nginx)

@@ -1,10 +1,16 @@
-import { useState, useEffect, useCallback, FC } from 'react';
+import { useState, FC } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { MonitorResponse, CheckResult } from '../types/monitor';
-import { MonitorMetricsResponse } from '../types/metrics';
-import { IncidentResponse } from '../types/incident';
-import { monitorsApi } from '../api/monitors';
+import {
+  useMonitorQuery,
+  useMonitorMetricsQuery,
+  useMonitorChecksQuery,
+  useIncidentsQuery,
+  useTriggerCheckMutation,
+  useDeleteMonitorMutation,
+} from '../hooks/useTelemetryQueries';
+import { queryKeys } from '../lib/queryClient';
 import { incidentsApi } from '../api/incidents';
 import { LatencyChart } from '../components/LatencyChart';
 import { CheckHistoryTable } from '../components/CheckHistoryTable';
@@ -28,107 +34,56 @@ import {
 export const MonitorDetailPage: FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const qc = useQueryClient();
 
-  const [monitor, setMonitor] = useState<MonitorResponse | null>(null);
-  const [activeIncident, setActiveIncident] = useState<IncidentResponse | null>(null);
-  const [metricsData, setMetricsData] = useState<MonitorMetricsResponse | null>(null);
   const [metricWindow, setMetricWindow] = useState<'24h' | '7d' | '30d'>('24h');
-
-  // Paginated check log state
-  const [checks, setChecks] = useState<CheckResult[]>([]);
-  const [totalChecks, setTotalChecks] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [checkStatusFilter, setCheckStatusFilter] = useState('all');
-
-  const [isLoading, setIsLoading] = useState(true);
-  const [isChecking, setIsChecking] = useState(false);
-  const [isMetricsLoading, setIsMetricsLoading] = useState(false);
-  const [isChecksLoading, setIsChecksLoading] = useState(false);
-
-  // Edit modal
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  // Fetch base monitor and active incident
-  const fetchMonitor = useCallback(async () => {
-    if (!id) return;
-    try {
-      const [mon, incs] = await Promise.all([
-        monitorsApi.getMonitor(id),
-        incidentsApi.listIncidents({ monitor_id: id, limit: 10 }),
-      ]);
-      setMonitor(mon);
-      const active = incs.find((inc) => inc.status !== 'resolved') || null;
-      setActiveIncident(active);
-    } catch (err) {
-      console.error('Failed to load monitor details:', err);
-    }
-  }, [id]);
+  const { data: monitor = null, isLoading: isMonitorLoading } = useMonitorQuery(id);
+  const { data: monitorIncidents = [] } = useIncidentsQuery(
+    id ? { monitor_id: id, limit: 10 } : undefined
+  );
+  const activeIncident = monitorIncidents.find((inc) => inc.status !== 'resolved') || null;
 
-  // Fetch metrics for chosen window
-  const fetchMetrics = useCallback(
-    async (win: '24h' | '7d' | '30d') => {
-      if (!id) return;
-      setIsMetricsLoading(true);
-      try {
-        const res = await monitorsApi.getMetrics(id, win);
-        setMetricsData(res);
-      } catch (err) {
-        console.error('Failed to load metrics:', err);
-      } finally {
-        setIsMetricsLoading(false);
-      }
-    },
-    [id]
+  const { data: metricsData = null, isFetching: isMetricsLoading } = useMonitorMetricsQuery(
+    id,
+    metricWindow
+  );
+  const { data: checksData, isFetching: isChecksLoading } = useMonitorChecksQuery(
+    id,
+    currentPage,
+    checkStatusFilter
   );
 
-  // Fetch paginated check results
-  const fetchChecks = useCallback(
-    async (page: number, filter: string) => {
-      if (!id) return;
-      setIsChecksLoading(true);
-      try {
-        const res = await monitorsApi.getChecks(id, page, 10, filter);
-        setChecks(res.items);
-        setTotalChecks(res.total);
-        setCurrentPage(res.page);
-        setTotalPages(res.pages ?? Math.max(1, Math.ceil(res.total / (res.page_size || 10))));
-      } catch (err) {
-        console.error('Failed to load checks:', err);
-      } finally {
-        setIsChecksLoading(false);
-      }
-    },
-    [id]
-  );
+  const triggerCheckMutation = useTriggerCheckMutation();
+  const deleteMonitorMutation = useDeleteMonitorMutation();
 
-  // Initial load (only re-runs when monitor id changes; window/filter tabs use their own loaders)
-  useEffect(() => {
-    setIsLoading(true);
-    Promise.all([fetchMonitor(), fetchMetrics('24h'), fetchChecks(1, 'all')]).finally(() => {
-      setIsLoading(false);
-    });
-  }, [fetchMonitor, fetchMetrics, fetchChecks]);
+  const checks = checksData?.items ?? [];
+  const totalChecks = checksData?.total ?? 0;
+  const totalPages =
+    checksData?.pages ?? Math.max(1, Math.ceil(totalChecks / (checksData?.page_size || 10)));
+  const isLoading = isMonitorLoading;
+  const isChecking = triggerCheckMutation.isPending;
 
   const handleWindowChange = (win: '24h' | '7d' | '30d') => {
     setMetricWindow(win);
-    fetchMetrics(win);
   };
 
   const handlePageChange = (newPage: number) => {
-    fetchChecks(newPage, checkStatusFilter);
+    setCurrentPage(newPage);
   };
 
   const handleStatusFilterChange = (newFilter: string) => {
     setCheckStatusFilter(newFilter);
-    fetchChecks(1, newFilter);
+    setCurrentPage(1);
   };
 
   const handleTriggerCheck = async () => {
     if (!id) return;
-    setIsChecking(true);
     try {
-      const res = await monitorsApi.triggerCheck(id);
+      const res = await triggerCheckMutation.mutateAsync(id);
       if (res.is_successful) {
         toast.success('Probe succeeded', {
           description: `Status: ${res.status_code ?? 200} OK • Latency: ${
@@ -136,7 +91,6 @@ export const MonitorDetailPage: FC = () => {
           }`,
         });
       } else {
-        // Query whether an incident is active for this monitor
         let hasActive = false;
         try {
           const incs = await incidentsApi.listIncidents({ monitor_id: id });
@@ -171,17 +125,15 @@ export const MonitorDetailPage: FC = () => {
           });
         }
       }
-      // Refresh metrics, checks, and monitor
       await Promise.all([
-        fetchMonitor(),
-        fetchMetrics(metricWindow),
-        fetchChecks(currentPage, checkStatusFilter),
+        qc.invalidateQueries({ queryKey: queryKeys.monitors.detail(id) }),
+        qc.invalidateQueries({ queryKey: queryKeys.monitors.metrics(id, metricWindow) }),
+        qc.invalidateQueries({ queryKey: queryKeys.monitors.checks(id, currentPage, checkStatusFilter) }),
+        qc.invalidateQueries({ queryKey: queryKeys.incidents.all }),
       ]);
     } catch (err: unknown) {
       console.error('Manual check failed:', err);
       toast.error('Failed to trigger probe');
-    } finally {
-      setIsChecking(false);
     }
   };
 
@@ -189,7 +141,7 @@ export const MonitorDetailPage: FC = () => {
     if (!monitor) return;
     if (window.confirm(`Are you sure you want to permanently delete monitor "${monitor.name}"?`)) {
       try {
-        await monitorsApi.deleteMonitor(monitor.id);
+        await deleteMonitorMutation.mutateAsync(monitor.id);
         toast.success(`Monitor "${monitor.name}" deleted`);
         navigate('/', { replace: true });
       } catch (err) {
@@ -471,7 +423,7 @@ export const MonitorDetailPage: FC = () => {
       <MonitorModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
-        onSuccess={(updated) => setMonitor(updated)}
+        onSuccess={() => void qc.invalidateQueries({ queryKey: queryKeys.monitors.all })}
         initialMonitor={monitor}
       />
     </div>

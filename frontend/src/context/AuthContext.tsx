@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode, FC } from 'react';
 import { User, LoginRequest, RegisterRequest } from '../types/auth';
 import { authApi } from '../api/auth';
+import { queryClient } from '../lib/queryClient';
 
 interface AuthContextType {
   user: User | null;
@@ -59,6 +60,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     try {
       await authApi.logout(refreshToken);
     } finally {
+      queryClient.clear();
       setUser(null);
     }
   };
