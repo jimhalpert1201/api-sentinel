@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.network import SSRFError, request_with_ssrf_protection
+from app.core.telemetry import probe_duration_seconds, probes_total
 from app.models.check_result import CheckResult
 from app.models.monitor import Monitor
 from app.schemas.check_result import CheckExecutionResult
@@ -165,6 +166,17 @@ async def run_monitor_check(db: Session, monitor: Monitor) -> CheckResult:
         timeout_seconds=monitor.timeout_seconds,
         expected_status_code=monitor.expected_status_code,
     )
+
+    if execution_result.error_message and execution_result.error_message.startswith(
+        "Blocked outbound target:"
+    ):
+        probe_outcome = "blocked"
+    elif execution_result.is_successful:
+        probe_outcome = "success"
+    else:
+        probe_outcome = "failure"
+    probes_total.labels(outcome=probe_outcome).inc()
+    probe_duration_seconds.observe(max(0.0, execution_result.response_time_ms / 1000.0))
 
     check_record = record_check_result(
         db=db,

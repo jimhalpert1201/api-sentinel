@@ -56,6 +56,11 @@ services:
       - INCIDENT_THRESHOLD_FAILURES=3
       - INCIDENT_RECOVERY_THRESHOLD=3
       - SEED_SAMPLE_USERS=${SEED_SAMPLE_USERS:-false}
+      - LOG_FORMAT=${LOG_FORMAT:-json}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - OTEL_ENABLED=${OTEL_ENABLED:-true}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      - CHECK_RETENTION_DAYS=${CHECK_RETENTION_DAYS:-90}
     volumes:
       - sentinel_data:/app/data
     depends_on:
@@ -64,7 +69,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/ready || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -90,6 +95,9 @@ services:
       - DEFAULT_CHECK_TIMEOUT_SECONDS=30
       - INCIDENT_THRESHOLD_FAILURES=3
       - INCIDENT_RECOVERY_THRESHOLD=3
+      - LOG_FORMAT=${LOG_FORMAT:-json}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - CHECK_RETENTION_DAYS=${CHECK_RETENTION_DAYS:-90}
     depends_on:
       backend:
         condition: service_healthy
@@ -111,6 +119,69 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: api-sentinel-prometheus
+    profiles: ["observability"]
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=7d"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: api-sentinel-loki
+    profiles: ["observability"]
+    ports:
+      - "${LOKI_PORT:-3100}:3100"
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - ./infrastructure/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: api-sentinel-promtail
+    profiles: ["observability"]
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./infrastructure/loki/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      loki:
+        condition: service_started
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: api-sentinel-grafana
+    profiles: ["observability"]
+    ports:
+      - "${GRAFANA_PORT:-3002}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-sentinel_grafana}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     name: api_sentinel_postgres_data
@@ -118,3 +189,9 @@ volumes:
     name: api_sentinel_redis_data
   sentinel_data:
     name: api_sentinel_data
+  prometheus_data:
+    name: api_sentinel_prometheus_data
+  loki_data:
+    name: api_sentinel_loki_data
+  grafana_data:
+    name: api_sentinel_grafana_data

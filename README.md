@@ -1,28 +1,31 @@
 # 🛡️ API Sentinel
 
-[![CI Pipeline](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml)
+[![CI Pipeline](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml?query=branch%3Adevelop)
 [![Version](https://img.shields.io/badge/version-v1.0.0-emerald.svg)](https://github.com/jimhalpert1201/api-sentinel/releases)
 [![Python](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.163-009688.svg)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/react-18-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/typescript-5.6-3178c6.svg)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-158%20backend%20%2B%203%20frontend-success.svg)](https://docs.pytest.org/)
+<!-- AUTO-TESTS-BADGE:START -->
+[![Tests](https://img.shields.io/badge/tests-166%20backend%20%2B%203%20frontend-success.svg)](https://github.com/jimhalpert1201/api-sentinel/actions/workflows/ci.yml)
+<!-- AUTO-TESTS-BADGE:END -->
 [![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
 
-**API Sentinel** is an enterprise-grade, zero-cost full-stack API monitoring, telemetry, and incident observability platform. Monitor target endpoints, capture sub-millisecond latency percentiles, automate outage detection, dispatch webhook notifications, and triage incidents through an Emil Kowalski-inspired dark observability dashboard.
+**API Sentinel** is an enterprise-grade, zero-cost full-stack API monitoring, telemetry, and incident observability platform. Monitor target endpoints, capture sub-millisecond latency percentiles, automate outage detection, dispatch durable webhook notifications, and triage incidents through an Emil Kowalski-inspired dark observability dashboard.
 
 ---
 
 ## 🌟 Key Capabilities
 
-- **Automated Health Probes**: In-process asynchronous scheduler executing configurable HTTP probes (`interval`, `timeout`, `expected_status_code`, and custom methods).
-- **Deep Latency Analytics**: Sliding time-window metrics (`24h`, `7d`, `30d`) computing average latency, `p50`, `p95`, `p99` percentiles, and continuous time-series chart data.
-- **Incident Lifecycle Engine**: Automated incident generation after $N$ consecutive check failures, automated resolution upon recovery, audit timeline logging, and in-place operator acknowledgment.
-- **Outbound Webhook Dispatcher**: Non-blocking async webhooks delivering structured JSON alert notifications to configured webhook URLs with automated retry on $5\text{xx}$ server errors.
-- **Observability Web Dashboard**: Built with React 18, Vite, TypeScript, and Tailwind CSS. Features persistent dark sidebar AppShell (`#0e1526`), real-time Fleet Health Dot Matrix, guided 3-step monitor modal, and expandable diagnostic probe inspector.
-- **Micro-Interaction Craft**: Emil Kowalski design engineering principles with [Sonner](https://sonner.emilkowal.ski/) toast notifications, tactile spring physics (`active:scale-[0.97]`), glass rim-lighting (`surface-card`), and stable tabular typography (`tabular-nums`).
-- **Resilient Multi-Tenant Auth**: Single-in-flight token refresh mutex with subscriber queuing preventing token family reuse lockouts, password complexity validation, and HTTP 429 rate limit banners.
-- **Production Packaging**: Multi-stage Docker containerization, non-root user execution (`sentinel`), Nginx SPA reverse proxy, and single-command Docker Compose orchestration.
+- **Automated Health Probes (Local & Distributed):** Supports both a native `asyncio` **ARQ + Redis** distributed worker (`SCHEDULER_MODE=worker`, with leader-locked scheduling and per-monitor execution locks) and a zero-broker in-process async scheduler (`SCHEDULER_MODE=in_process`) for local development.
+- **Deep Latency Analytics:** Sliding time-window metrics (`24h`, `7d`, `30d`) computing average latency, `p50`, `p95`, `p99` percentiles, and continuous time-series chart data with `LATENCY | UPTIME %` views.
+- **Incident Lifecycle Engine:** Automated incident generation after $N$ consecutive check failures, automated resolution upon recovery, audit timeline logging, and in-place operator acknowledgment.
+- **Durable Outbound Webhooks:** Transactional `WebhookOutbox` persistence inside the incident database transaction with SSRF protection (blocking loopback, RFC1918, link-local metadata, and unsafe redirects), worker delivery, and exponential backoff retries.
+- **Observability Web Dashboard:** Built with React 18, Vite, TypeScript, and Tailwind CSS. Features persistent dark sidebar AppShell (`#0e1526`), real-time Fleet Health Dot Matrix, guided 3-step monitor modal, and expandable diagnostic probe inspector.
+- **Micro-Interaction Craft:** Emil Kowalski design engineering principles with [Sonner](https://sonner.emilkowal.ski/) toast notifications, tactile spring physics (`active:scale-[0.97]`), glass rim-lighting (`surface-card`), and stable tabular typography (`tabular-nums`).
+- **Resilient Multi-Tenant Auth:** Single-in-flight token refresh mutex with subscriber queuing preventing token family reuse lockouts, password complexity validation, startup JWT secret enforcement, and Redis-backed / in-memory sliding-window rate limiting (`429`).
+- **Platform Observability & Reliability:** Exposes Kubernetes-style liveness/readiness probes (`/health/live`, `/health/ready`), Prometheus `/metrics`, optional OpenTelemetry tracing (`OTEL_EXPORTER_OTLP_ENDPOINT`), structured JSON logs with `X-Request-ID` correlation, PostgreSQL `percentile_cont` aggregations, and automated check retention pruning (`CHECK_RETENTION_DAYS=90`).
+- **Production Packaging:** 5-service Docker Compose stack (**PostgreSQL 16**, **Redis 7**, **FastAPI**, **ARQ Worker**, **Nginx SPA**) plus an optional `observability` profile (**Prometheus**, **Loki**, **Promtail**, **Grafana**), non-root container user (`sentinel`), and reproducible `requirements.lock`.
 
 ---
 
@@ -31,11 +34,12 @@
 | Layer | Technologies & Architecture |
 |---|---|
 | **Frontend UI** | React 18, TypeScript, Vite, Tailwind CSS, Recharts, Lucide Icons, Sonner |
-| **Backend API** | Python 3.13, FastAPI 0.163, Pydantic v2, Uvicorn, Asyncio In-Process Scheduler |
-| **ORM & Storage** | SQLAlchemy 2.1, Alembic Migrations, SQLite WAL mode (default) / PostgreSQL-ready ORM |
-| **Security & Auth** | JWT Access & Refresh Token Rotation, BCrypt (cost $\ge 12$), RBAC (`admin`, `user`) |
-| **Container & Ops** | Docker, Multi-Stage Builds, Nginx Reverse Proxy, Docker Compose |
-| **Quality & CI/CD** | Pytest (158 backend tests, 95% coverage), Vitest + ESLint, Ruff, GitHub Actions, Dependabot |
+| **Backend API** | Python 3.13, FastAPI 0.163, Pydantic v2, Uvicorn |
+| **Workers & Queue** | ARQ 0.28 + Redis 7 (distributed worker mode) / In-Process Asyncio Scheduler (local dev) |
+| **ORM & Storage** | SQLAlchemy 2.1, Alembic Migrations, PostgreSQL 16 (`psycopg 3`) / SQLite WAL mode |
+| **Security & Auth** | JWT Access & Refresh Token Rotation, BCrypt (cost $\ge 12$), RBAC, SSRF Guard, Redis Rate Limiter |
+| **Container & Ops** | Docker, Multi-Stage Builds, Nginx Reverse Proxy, Docker Compose, Prometheus, Grafana, Loki |
+| **Quality & CI/CD** | Pytest, Vitest, ESLint, Ruff, GitHub Actions (Backend, Frontend, Postgres+Redis Integration), Dependabot |
 
 ---
 
@@ -43,29 +47,40 @@
 
 You can run API Sentinel using any of the 3 supported modes:
 
-### Mode 1: Docker Compose (Recommended for Production / Containers)
+### Mode 1: Docker Compose (Recommended — Full Distributed Stack)
 
-Launch the entire containerized fleet (FastAPI backend + Nginx frontend + persistent SQLite volume) with a single command:
+Launch the full 5-container fleet (**PostgreSQL 16** + **Redis 7** + **FastAPI Backend** + **ARQ Worker** + **Nginx Frontend**) with a single command:
 
 ```bash
 # 1. Clone repository
 git clone https://github.com/jimhalpert1201/api-sentinel.git
 cd api-sentinel
 
-# 2. Launch full stack
-docker compose up --build -d
+# 2. Optional: seed sample admin/developer test accounts on first boot
+SEED_SAMPLE_USERS=true docker compose up --build -d
 ```
 
-- **Web Dashboard**: [http://localhost:3000](http://localhost:3000)
-- **API Server & Health**: [http://localhost:8000/health](http://localhost:8000/health)
+*(Note: `SEED_SAMPLE_USERS` defaults to `false` for safety; pass `SEED_SAMPLE_USERS=true` when booting a demo/test environment.)*
+
+- **Web Dashboard**: [http://localhost:3000](http://localhost:3000) (override via `FRONTEND_PORT`)
+- **API Health, Readiness & Metrics**: [http://localhost:8000/health/ready](http://localhost:8000/health/ready) | [http://localhost:8000/health/live](http://localhost:8000/health/live) | [http://localhost:8000/metrics](http://localhost:8000/metrics) (override via `BACKEND_PORT`)
 - **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
 - **ReDoc Documentation**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
+
+Optional **Observability Stack** (**Prometheus**, **Loki**, **Promtail**, provisioned **Grafana**):
+
+```bash
+SEED_SAMPLE_USERS=true docker compose --profile observability up --build -d
+```
+
+- **Grafana Dashboard**: [http://localhost:3002](http://localhost:3002) (override via `GRAFANA_PORT`, default login `admin` / `sentinel_grafana`)
+- **Prometheus UI**: [http://localhost:9090](http://localhost:9090) (override via `PROMETHEUS_PORT`)
 
 ---
 
 ### Mode 2: One-Click Windows Launcher (`run.bat`)
 
-For Windows workstations with Python and Node.js installed:
+For Windows workstations with Python and Node.js installed (zero external Redis/Postgres required — uses SQLite WAL + in-process scheduler):
 
 ```powershell
 .\run.bat
@@ -84,7 +99,7 @@ python -m venv venv
 .\venv\Scripts\activate          # Windows
 # source venv/bin/activate       # macOS / Linux
 
-pip install -r requirements.txt
+pip install -r requirements.lock
 alembic upgrade head
 python scripts/seed_users.py     # Initialize sample admin & user accounts
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
@@ -97,12 +112,14 @@ npm install
 npm run dev
 ```
 
+*(To override the Vite `/api` proxy port locally without editing tracked files, set `VITE_API_PROXY_TARGET=http://127.0.0.1:8001` in a gitignored `frontend/.env.local`.)*
+
 Visit the dashboard at [http://localhost:5173](http://localhost:5173).
 
-### Database Modes (SQLite vs. PostgreSQL)
+### Database & Worker Modes
 
-- **Local Development & Single-Node Docker (Default):** Uses **SQLite** (`sqlite:///./sentinel.db` locally or `sqlite:////app/data/sentinel.db` in Docker) with `PRAGMA foreign_keys=ON`, `journal_mode=WAL`, and `busy_timeout=5000` configured automatically on file-backed connections.
-- **PostgreSQL Deployment:** SQLAlchemy and Alembic migrations are dialect-agnostic, and [database.py](backend/app/core/database.py) configures connection pooling (`pool_pre_ping=True`, `pool_size=10`, `max_overflow=20`) for non-SQLite URLs. To connect to PostgreSQL, install a PostgreSQL DBAPI driver (e.g., `psycopg[binary]` or `psycopg2-binary`, not bundled in the default SQLite lockfile) and set `DATABASE_URL` accordingly.
+- **Local Development (`run.bat` / Manual):** Defaults to **SQLite** (`sqlite:///./sentinel.db`) with `PRAGMA foreign_keys=ON`, `journal_mode=WAL`, and `busy_timeout=5000`, `SCHEDULER_MODE=in_process`, and `RATE_LIMIT_BACKEND=memory`.
+- **Docker Compose / Distributed Deployment:** Defaults to **PostgreSQL 16** (`psycopg[binary]==3.3.10`) + **Redis 7**, `SCHEDULER_MODE=worker` (dedicated `arq app.workers.arq_worker.WorkerSettings` container), and `RATE_LIMIT_BACKEND=redis`.
 
 See [docs/decisions/](docs/decisions/README.md) for Architecture Decision Records (ADRs).
 
@@ -121,12 +138,10 @@ When `SEED_SAMPLE_USERS=true` is set (or after running `python backend/scripts/s
 
 ## 📊 Features & Phase Traceability
 
-- [x] **Phase 1: Core Foundation & Models** — SQLAlchemy 2.0 ORM models (`User`, `Monitor`, `CheckResult`, `Incident`), SQLite/PostgreSQL duality, Alembic schema migrations, and Monitor CRUD endpoints.
-- [x] **Phase 2: Authentication & Multi-Tenancy** — JWT access/refresh token rotation, bcrypt password hashing, login rate limiting, and RBAC user permissions.
-- [x] **Phase 3: Automated Health Checks & Incidents** — In-process async probe scheduler, manual check trigger, consecutive failure incident creation ($N=3$), auto-recovery, and timeline event audit logs.
-- [x] **Phase 4: Analytics & Webhook Alerts** — Sliding window latency percentiles (`p50`, `p95`, `p99`, `avg`), contiguous time-series series data, and resilient outbound webhook alert dispatcher.
-- [x] **Phase 5: React Web Dashboard & UI Polish** — Complete React 18 + Vite dashboard, dark observability AppShell, fleet health matrix, guided 3-step modal, diagnostic probe inspector, Sonner toasts, and tactile spring physics.
-- [x] **Phase 6: Production Readiness & Containerization** — Multi-stage Dockerfiles, Nginx SPA reverse proxy, `docker-compose.yml` orchestration, and dual-stack GitHub Actions CI pipeline.
+- [x] **Core Platform (Phases 1–6):** SQLAlchemy 2.1 ORM models, Alembic migrations, JWT access/refresh rotation, RBAC, automated probes, incident lifecycle, latency percentiles, React 18 dashboard, and Docker/CI packaging.
+- [x] **Hardening & Phase 0 Foundation:** SSRF guard, startup JWT secret enforcement, locked `requirements.lock`, ESLint + Vitest gates, SQLite WAL enforcement, `v1.0.0` version parity, and ADRs (`docs/decisions/`).
+- [x] **Roadmap Phase 1 (Distributed Backend):** PostgreSQL 16 + Redis 7 in Docker Compose, native-async ARQ worker + leader-locked cron scheduling, transactional `WebhookOutbox` with exponential backoff, Redis sliding-window rate limiter, and CI Postgres+Redis integration tests.
+- [x] **Roadmap Phase 2 (Observability & Reliability):** `/health/live`, `/health/ready`, Prometheus `/metrics`, OpenTelemetry tracing hooks, structured JSON logs with `X-Request-ID`, SQL `percentile_cont` aggregations, `check_results` retention pruning, Grafana/Loki/Prometheus Compose profile, and Locust load-testing harness.
 
 ---
 
@@ -137,11 +152,12 @@ Run backend unit and integration test suite:
 cd backend
 .\venv\Scripts\pytest --cov=app --cov-report=term-missing tests/
 ```
+<!-- AUTO-METRICS:START -->
 ```text
-======================= 158 passed =======================
-Total Line Coverage: 95%
-Ruff Linting: 0 errors
+Backend:  166 passed, 1 skipped (live Postgres+Redis test runs in CI) | 92% coverage | Ruff: 0 errors
+Frontend: 3 passed (Vitest) | ESLint: 0 errors | tsc --noEmit & vite build: pass
 ```
+<!-- AUTO-METRICS:END -->
 
 Run frontend lint, typecheck, unit tests, and production build:
 ```bash
@@ -163,29 +179,43 @@ api-sentinel/
 │   ├── app/
 │   │   ├── api/v1/endpoints/     # REST routes (auth, users, monitors, incidents, metrics)
 │   │   ├── auth/                 # JWT tokens, password hashing, dependencies
-│   │   ├── core/                 # Config, database engine, rate limiter
-│   │   ├── models/               # SQLAlchemy ORM entity models
+│   │   ├── core/                 # Config, database engine, SSRF network guard, rate limiter
+│   │   ├── models/               # SQLAlchemy ORM entity models (incl. WebhookOutbox)
 │   │   ├── schemas/              # Pydantic v2 request/response contracts
-│   │   └── services/             # Health checker, incident detector, metrics, webhooks
+│   │   ├── services/             # Health checker, incident detector, metrics, webhooks
+│   │   └── workers/              # In-process scheduler & ARQ distributed worker
 │   ├── scripts/                  # User seeding script (seed_users.py)
-│   ├── tests/                    # 158 pytest test suites
+│   ├── tests/                    # Backend pytest unit & integration suites
 │   ├── Dockerfile                # Python 3.13-slim container
-│   └── entrypoint.sh             # Auto-migration & Uvicorn startup script
+│   ├── entrypoint.sh             # Auto-migration, secret init & service entrypoint
+│   ├── requirements.txt          # Pinned direct dependencies
+│   └── requirements.lock         # Cross-platform locked dependencies
 ├── frontend/                     # React 18 + Vite Web Dashboard
 │   ├── src/
+│   │   ├── __tests__/            # Vitest component & contract tests
 │   │   ├── api/                  # Axios client with refresh mutex & endpoints
 │   │   ├── components/           # AppShell, MonitorCard, Modal, Charts, Sonner
 │   │   ├── context/              # AuthContext provider
 │   │   ├── pages/                # Login, Register, Dashboard, Details, Incidents
 │   │   └── types/                # TypeScript interfaces
 │   ├── Dockerfile                # Multi-stage build (Node 20 -> Nginx)
-│   └── nginx.conf                # SPA routing & /api/ reverse proxy
-├── docs/                         # Requirements, architecture, plans & DevOps audits
+│   ├── eslint.config.js          # ESLint flat config
+│   ├── nginx.conf                # SPA routing, security headers & /api/ reverse proxy
+│   └── vitest.config.ts          # Vitest jsdom test config
+├── docs/                         # Requirements, architecture, ADRs, plans & DevOps audits
+│   ├── decisions/                # Architecture Decision Records (ADRs)
 │   ├── devops/                   # Pre-commit safety checklists & scope checkers
 │   └── superpowers/plans/        # Phase implementation plans
-├── .github/workflows/ci.yml      # Dual-job backend & frontend CI pipeline
-├── docker-compose.yml            # Single-command production stack
-└── run.bat                       # One-click Windows development launcher
+├── infrastructure/               # Observability stack configs (Prometheus, Loki, Grafana)
+├── tests/load/                   # Isolated Locust load-test suite & setup guide
+├── .agents/skills/               # Workspace agent skills (pre-commit & PR prep)
+├── .github/
+│   ├── scripts/                  # CI automation helpers (README metrics sync)
+│   ├── workflows/                # CI pipeline & develop README sync workflow
+│   └── dependabot.yml            # Weekly pip, npm & GitHub Actions updates
+├── SECURITY.md                   # Vulnerability reporting policy
+├── docker-compose.yml            # 5-service stack (Postgres, Redis, API, ARQ Worker, Nginx)
+└── run.bat                       # One-click Windows local development launcher
 ```
 
 ---
